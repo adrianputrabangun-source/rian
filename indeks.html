@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PustakaKita - SDN Klender 13</title>
+  
+  <!-- Memuat Tailwind CSS untuk desain tampilan -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Memuat Babel agar bisa membaca kode React (JSX) di dalam file HTML -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    /* CSS Khusus untuk animasi dan tampilan anak-anak */
+    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+    
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .animate-bounce-slight { animation: bounceSlight 2s infinite; }
+    @keyframes bounceSlight { 
+      0%, 100% { transform: translateY(0); } 
+      50% { transform: translateY(-5px); } 
+    }
+
+    .btn-3d { transition: transform 0.1s, box-shadow 0.1s; }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 0px 0 0 transparent !important;
+    }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+    import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
+    import { 
+      BookOpen, Search, Library, User, Star, Award, 
+      PlayCircle, Clock, Settings, Users, Book, Headphones,
+      LogOut, Menu, X, School, CheckCircle, Info, Trophy, UserCircle, PlusCircle, BarChart3, Eye, EyeOff
+    } from 'https://esm.sh/lucide-react@0.263.1';
+
+    // --- DATA AWAL (Katalog Default) ---
+    const MOCK_BOOKS = [
+      { id: 'b1', title: 'Fisika Dasar untuk SD', author: 'Kemdikbud', category: 'Pelajaran', cover: 'https://placehold.co/300x450/38bdf8/ffffff?text=Sains+SD', rating: 4.5, points: 50 },
+      { id: 'b2', title: 'Kisah Si Pitung', author: 'Cerita Rakyat Betawi', category: 'Cerita Rakyat', cover: 'https://placehold.co/300x450/4ade80/ffffff?text=Si+Pitung', rating: 4.8, points: 30 },
+      { id: 'b3', title: 'Menjadi Pelajar Pancasila', author: 'Dr. Seto', category: 'Pelajaran', cover: 'https://placehold.co/300x450/fb923c/ffffff?text=Pelajar+Pancasila', rating: 4.9, points: 40 },
+      { id: 'b4', title: 'Ensiklopedia Tata Surya', author: 'Sains Populer', category: 'Sains', cover: 'https://placehold.co/300x450/a78bfa/ffffff?text=Tata+Surya', rating: 4.7, points: 60, hasAudio: true },
+      { id: 'b5', title: 'Petualangan Si Kancil', author: 'Komik Edukasi', category: 'Komik', cover: 'https://placehold.co/300x450/facc15/ffffff?text=Si+Kancil', rating: 4.6, points: 20 },
+    ];
+
+    const CATEGORIES = ['⭐ Semua', '📖 Pelajaran', '🏰 Cerita Rakyat', '🚀 Sains', '🎨 Komik'];
+
+    function PustakaKita() {
+      // Menggunakan LocalStorage (Memori Browser) agar aman untuk GitHub Pages
+      const [db, setDb] = useState(() => {
+        const savedDb = localStorage.getItem('pustakakita_github_db');
+        return savedDb ? JSON.parse(savedDb) : { users: [], books: MOCK_BOOKS, borrowed: [] };
+      });
+
+      const [activeUserId, setActiveUserId] = useState(() => localStorage.getItem('pustakakita_active_user'));
+      const activeUser = db.users.find(u => u.id === activeUserId) || null;
+      
+      const [activeTab, setActiveTab] = useState('home');
+      const [toastMessage, setToastMessage] = useState('');
+      const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+      const [authMode, setAuthMode] = useState('login');
+
+      // Menyimpan data ke LocalStorage otomatis saat ada perubahan
+      useEffect(() => {
+        localStorage.setItem('pustakakita_github_db', JSON.stringify(db));
+      }, [db]);
+
+      const showToast = (msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(''), 3000);
+      };
+
+      const handleRegister = (e, role, additionalData) => {
+        e.preventDefault();
+        const newUser = {
+          id: 'user_' + Date.now(),
+          role: role,
+          name: additionalData.name,
+          username: additionalData.username,
+          password: additionalData.password,
+          ...additionalData,
+          points: role === 'student' ? 0 : undefined,
+          level: role === 'student' ? '🌱 Pembaca Pemula' : undefined
+        };
+
+        setDb(prev => ({ ...prev, users: [...prev.users, newUser] }));
+        showToast('🎉 Hore! Akun berhasil dibuat! Silakan masuk.');
+        setAuthMode('login');
+      };
+
+      const handleLogin = (e, username, password) => {
+        e.preventDefault();
+        const user = db.users.find(u => u.username === username && u.password === password);
+        if (user) {
+          setActiveUserId(user.id);
+          localStorage.setItem('pustakakita_active_user', user.id);
+          setActiveTab('home');
+          showToast(`👋 Halo, ${user.name}! Selamat datang.`);
+        } else {
+          showToast('❌ Username atau password salah. Coba lagi ya!');
+        }
+      };
+
+      const handleLogout = () => {
+        setActiveUserId(null);
+        localStorage.removeItem('pustakakita_active_user');
+        setAuthMode('login');
+        setIsMobileMenuOpen(false);
+        showToast("Sampai jumpa lagi! 👋");
+      };
+
+      const handleBorrowBook = (book) => {
+        if (!activeUser || activeUser.role !== 'student') return;
+
+        const isAlreadyBorrowed = db.borrowed.some(b => b.bookId === book.id && b.userId === activeUser.id);
+        if (isAlreadyBorrowed) {
+          showToast('📖 Membuka halaman PDF buku...');
+          return;
+        }
+
+        const currentPoints = parseInt(activeUser.points) || 0;
+        const newPoints = currentPoints + book.points;
+        
+        let newLevel = '🌱 Pembaca Pemula';
+        if (newPoints >= 100) newLevel = '⭐ Penjelajah Buku';
+        if (newPoints >= 300) newLevel = '🚀 Kutu Buku Aktif';
+        if (newPoints >= 600) newLevel = '👑 Duta Literasi';
+
+        setDb(prev => ({
+          ...prev,
+          borrowed: [...prev.borrowed, { id: 'brw_' + Date.now(), bookId: book.id, userId: activeUser.id, date: new Date().toISOString() }],
+          users: prev.users.map(u => u.id === activeUser.id ? { ...u, points: newPoints, level: newLevel } : u)
+        }));
+
+        showToast(`Buku berhasil dipinjam! Dapat +${book.points} Poin 🌟`);
+      };
+
+      const AuthScreen = () => {
+        const [username, setUsername] = useState('');
+        const [password, setPassword] = useState('');
+        const [regName, setRegName] = useState('');
+        const [regClass, setRegClass] = useState('');
+        
+        // Fitur Mata Password & Ingat Saya
+        const [showPassword, setShowPassword] = useState(false);
+        const [rememberMe, setRememberMe] = useState(true);
+
+        useEffect(() => {
+          const savedUser = localStorage.getItem('pustakakita_saved_username');
+          const savedPass = localStorage.getItem('pustakakita_saved_password');
+          if (savedUser && savedPass) {
+            setUsername(savedUser);
+            setPassword(savedPass);
+          }
+        }, []);
+
+        const onLoginSubmit = (e) => {
+          e.preventDefault();
+          if (rememberMe) {
+            localStorage.setItem('pustakakita_saved_username', username);
+            localStorage.setItem('
